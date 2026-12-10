@@ -68,8 +68,13 @@ object Store {
 
     fun exportJson(): String = JsonCodec.encode(_data.value)
 
+    /** Replaces everything with a backup. Throws (and changes nothing) if [text] isn't a TrainLog backup. */
     fun importJson(text: String) {
+        val o = org.json.JSONObject(text)
+        require(o.has("version") && o.has("sessions") && o.has("templates")) { "Not a TrainLog backup" }
         val d = JsonCodec.decode(text)
+        // Safety copy of what's being replaced, in case the wrong file was picked.
+        file?.let { f -> runCatching { File(f.parentFile, "before-restore.json").writeText(JsonCodec.encode(_data.value)) } }
         _data.value = d
         scheduleWrite()
     }

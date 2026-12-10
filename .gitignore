@@ -22,8 +22,13 @@ captures/
 *.dex
 *.jks
 *.keystore
+signing/
+keystore.properties
 
 # Logs and OS junk
 *.log
 .DS_Store
 Thumbs.db
+
+# Visual Studio
+.vs/
