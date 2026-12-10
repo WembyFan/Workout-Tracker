@@ -2,6 +2,8 @@
 
 package com.trainlog.app.ui
 
+import com.trainlog.app.data.muscleOf
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.*
@@ -11,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.trainlog.app.data.AppData
 import com.trainlog.app.data.CardioType
 import com.trainlog.app.data.GymSession
@@ -51,6 +54,7 @@ fun ProgressScreen(data: AppData) {
         ) {
             item { MonthSummaryCard(data) }
             item { WeeklyTraining(data, today) }
+            item { MuscleSets(data, today) }
 
             item { SectionTitle("Gym") }
             if (exercise == null) {
@@ -62,7 +66,12 @@ fun ProgressScreen(data: AppData) {
                             ExerciseDropdown(exNames, exercise) { selected = it }
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Metric.entries.forEach { m ->
-                                    FilterChip(selected = metric == m, onClick = { metric = m }, label = { Text(m.label) })
+                                    Surface(
+                                        onClick = { metric = m },
+                                        color = if (metric == m) Palette.Blue else Palette.Raised,
+                                        shape = androidx.compose.foundation.shape.RoundedCornerShape(9.dp),
+                                        modifier = Modifier.padding(bottom = 6.dp),
+                                    ) { Text(m.label, color = androidx.compose.ui.graphics.Color.White, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)) }
                                 }
                             }
                             val history = exerciseHistory(data, exercise)
@@ -230,6 +239,63 @@ private fun RugbyProgress(data: AppData, today: LocalDate) {
             RecordRow("Rugby hours", fmtMinutes(played.sumOf { it.durationMin }.toDouble()))
             if (recentRpe.isNotEmpty()) RecordRow("Avg effort, last 4 weeks", "RPE ${fmtNum((recentRpe.average() * 10).roundToLong() / 10.0)}")
             RecordRow("Rugby load this week", "$load (min × RPE)")
+        }
+    }
+}
+
+/** Sets per muscle group in a week, with last week's count as a faint marker. */
+@Composable
+private fun MuscleSets(data: AppData, today: LocalDate) {
+    var weeksBack by rememberSaveable { mutableIntStateOf(0) }
+    val start = today.weekStart().minusWeeks(weeksBack.toLong())
+    fun countsFor(from: LocalDate): Map<String, Int> {
+        val to = from.plusDays(6)
+        val m = mutableMapOf<String, Int>()
+        data.sessions.filter { it.date.inRange(from, to) }.forEach { s ->
+            s.exercises.forEach { e ->
+                val g = muscleOf(data, e.name) ?: "Other"
+                m[g] = (m[g] ?: 0) + e.sets.size
+            }
+        }
+        return m
+    }
+    val now = remember(data.sessions, data.exerciseMuscles, start) { countsFor(start) }
+    val prev = remember(data.sessions, data.exerciseMuscles, start) { countsFor(start.minusWeeks(1)) }
+    val groups = (now.keys + prev.keys).sortedWith(compareByDescending<String> { now[it] ?: 0 }.thenByDescending { prev[it] ?: 0 })
+    val max = (groups.maxOfOrNull { maxOf(now[it] ?: 0, prev[it] ?: 0) } ?: 0).coerceAtLeast(1)
+
+    Surface(color = androidx.compose.ui.graphics.Color(0xFF161618), shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Sets per muscle", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
+                    Text(
+                        when (weeksBack) { 0 -> "This week"; 1 -> "Last week"; else -> "Week of ${start.nice()}" } + " · ${now.values.sum()} ${if (now.values.sum() == 1) "set" else "sets"}",
+                        color = Palette.Grey, fontSize = 12.sp,
+                    )
+                }
+                IconBox("‹", { weeksBack++ }, Palette.Blue)
+                IconBox("›", { if (weeksBack > 0) weeksBack-- }, if (weeksBack > 0) Palette.Blue else Palette.Raised)
+            }
+            if (groups.isEmpty()) {
+                Text("No gym sets this week yet.", color = Palette.Grey, fontSize = 13.sp)
+            }
+            groups.forEach { g ->
+                val n = now[g] ?: 0
+                val p = prev[g] ?: 0
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(g, color = androidx.compose.ui.graphics.Color.White, fontSize = 13.sp, maxLines = 1, modifier = Modifier.width(92.dp))
+                    BoxWithConstraints(Modifier.weight(1f).height(14.dp)) {
+                        val full = maxWidth
+                        Box(Modifier.fillMaxSize().background(Palette.Raised, androidx.compose.foundation.shape.RoundedCornerShape(4.dp)))
+                        if (n > 0) Box(Modifier.width(full * (n.toFloat() / max)).fillMaxHeight().background(Palette.Blue, androidx.compose.foundation.shape.RoundedCornerShape(4.dp)))
+                        if (p > 0) Box(Modifier.offset(x = full * (p.toFloat() / max) - 1.dp).width(2.dp).fillMaxHeight().background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.6f)))
+                    }
+                    Text("$n", color = androidx.compose.ui.graphics.Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.End, modifier = Modifier.width(30.dp))
+                }
+            }
+            if (groups.isNotEmpty()) Text("White line = the week before", color = Palette.Grey, fontSize = 11.sp)
         }
     }
 }

@@ -46,7 +46,24 @@ object Keypad {
         fresh = true
     }
 
-    fun close() { target = null }
+    fun close() { target = null; platesOpen = false }
+
+    /** Plate calculator shown over the pad (KG boxes only). */
+    var platesOpen by mutableStateOf(false)
+
+    /** The weight in the selected KG box: typed value, else last time's grey value. */
+    fun currentWeight(): Double? {
+        val t = target ?: return null
+        return text.toDoubleOrNull() ?: set(t)?.hintWeight
+    }
+
+    fun setWeight(v: Double) {
+        val t = target ?: return
+        if (t.field != KField.KG) return
+        text = fmtNum(v)
+        fresh = true
+        commit()
+    }
 
     private fun set(t: KTarget) =
         Store.data.value.active?.exercises?.find { it.id == t.exId }?.sets?.find { it.id == t.setId }
@@ -129,6 +146,19 @@ fun KeypadPanel(modifier: Modifier = Modifier) {
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(gap),
     ) {
+        if (t.field == KField.KG) {
+            Surface(
+                onClick = { Keypad.platesOpen = true },
+                color = Color(0xFF2C2C2E),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.fillMaxWidth().height(38.dp),
+            ) {
+                Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    PlateIcon()
+                    Text("  Plate calculator", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
             Key("1", Modifier.weight(1f)) { Keypad.digit('1') }
             Key("2", Modifier.weight(1f)) { Keypad.digit('2') }
@@ -154,6 +184,23 @@ fun KeypadPanel(modifier: Modifier = Modifier) {
             else Spacer(Modifier.weight(1f))
             Key("→", Modifier.weight(0.8f), Palette.Blue, size = 26) { Keypad.next() }
         }
+    }
+    if (Keypad.platesOpen) {
+        PlateDialog(Keypad.currentWeight(), onUse = Keypad::setWeight, onDismiss = { Keypad.platesOpen = false })
+    }
+}
+
+@Composable
+private fun PlateIcon() {
+    Canvas(Modifier.size(26.dp, 18.dp)) {
+        val w = size.width; val h = size.height
+        drawRect(Color(0xFF9A9AA0), Offset(0f, h / 2 - 1.dp.toPx()), androidx.compose.ui.geometry.Size(w, 2.dp.toPx()))
+        val pw = 3.dp.toPx()
+        listOf(w * 0.18f to Palette.Blue, w * 0.82f - pw to Palette.Blue).forEach { (x, c) ->
+            drawRect(c, Offset(x, 0f), androidx.compose.ui.geometry.Size(pw, h))
+        }
+        drawRect(Color(0xFF43A047), Offset(w * 0.18f - pw - 1.dp.toPx(), h * 0.2f), androidx.compose.ui.geometry.Size(pw, h * 0.6f))
+        drawRect(Color(0xFF43A047), Offset(w * 0.82f + 1.dp.toPx(), h * 0.2f), androidx.compose.ui.geometry.Size(pw, h * 0.6f))
     }
 }
 

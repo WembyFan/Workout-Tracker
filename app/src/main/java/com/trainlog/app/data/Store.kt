@@ -168,7 +168,19 @@ object Store {
     }
 
     /** Saves the ticked sets. Returns false if there was nothing to save. */
-    fun finishWorkout(): Boolean {
+    /** Changes how long the workout in progress has been going (moves its start time). */
+    fun setActiveDuration(minutes: Int) = update { d ->
+        val a = d.active ?: return@update d
+        d.copy(active = a.copy(startMillis = System.currentTimeMillis() - minutes * 60_000L))
+    }
+
+    /** Changes a saved workout's length (keeps its start time, moves its end). */
+    fun setSessionDuration(id: Long, minutes: Int) = update { d ->
+        d.copy(sessions = d.sessions.map { if (it.id == id) it.copy(endMillis = it.startMillis + minutes * 60_000L) else it })
+    }
+
+    /** Saves the workout. [durationMin] overrides the timer if you changed it in the Finish dialog. */
+    fun finishWorkout(durationMin: Int? = null): Boolean {
         var saved = false
         update { d ->
             val a = d.active ?: return@update d
@@ -180,10 +192,11 @@ object Store {
                 d.copy(active = null)
             } else {
                 saved = true
+                val end = System.currentTimeMillis()
                 val session = GymSession(
                     date = a.date,
-                    startMillis = a.startMillis,
-                    endMillis = System.currentTimeMillis(),
+                    startMillis = durationMin?.let { end - it * 60_000L } ?: a.startMillis,
+                    endMillis = end,
                     title = a.title.ifBlank { "Workout" },
                     exercises = exercises,
                 )

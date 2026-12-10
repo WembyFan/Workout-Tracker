@@ -27,7 +27,7 @@ private val monthFmt = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.UK)
 
 /** Streak line for the Calendar tab's "This week" card. */
 @Composable
-fun StreakLine(data: AppData) {
+fun StreakLine(data: AppData, small: Boolean = false) {
     val (cur, best) = remember(data.sessions) { gymStreak(data) }
     if (cur == 0 && best == 0) return
     Text(
@@ -38,6 +38,7 @@ fun StreakLine(data: AppData) {
         },
         color = if (cur >= 1) Color(0xFFFF9F0A) else Palette.Grey,
         fontWeight = FontWeight.SemiBold,
+        fontSize = if (small) 13.sp else androidx.compose.ui.unit.TextUnit.Unspecified,
     )
 }
 

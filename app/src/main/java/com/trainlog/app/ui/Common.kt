@@ -187,7 +187,9 @@ object RestTimer {
     var total by mutableIntStateOf(90)
         private set
 
-    private var label = ""
+    /** Exercise the rest is after, shown on the bar. */
+    var label by mutableStateOf("")
+        private set
 
     fun start(ctx: Context, seconds: Int, label: String) {
         total = seconds
@@ -230,41 +232,127 @@ fun RestTimerBar(modifier: Modifier = Modifier) {
                 RestTimer.clearLocal()
                 break
             }
-            delay(200)
+            delay(50) // smooth progress line
         }
     }
-    val leftSec = ((end - now).coerceAtLeast(0) + 999) / 1000
-    Surface(color = MaterialTheme.colorScheme.primaryContainer, modifier = modifier.fillMaxWidth()) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Rest", style = MaterialTheme.typography.labelLarge)
-                Spacer(Modifier.width(12.dp))
-                Text(fmtClock(leftSec), fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                TextButton(onClick = { RestTimer.add(ctx, -15) }) { Text("−15") }
-                TextButton(onClick = { RestTimer.add(ctx, 15) }) { Text("+15") }
-                TextButton(onClick = { RestTimer.stop(ctx) }) { Text("Skip") }
+    val leftMs = (end - now).coerceAtLeast(0)
+    val leftSec = (leftMs + 999) / 1000
+    val frac = (leftMs / (RestTimer.total * 1000f)).coerceIn(0f, 1f)
+    val urgent = leftSec <= 10
+    Surface(color = Color(0xFF161618), modifier = modifier.fillMaxWidth()) {
+        Column {
+            // Thin progress line across the top, shrinking as rest runs down.
+            Box(Modifier.fillMaxWidth().height(3.dp).background(Color(0xFF2C2C2E))) {
+                Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(if (urgent) Color(0xFFFF9F0A) else Palette.Blue))
             }
-            LinearProgressIndicator(
-                progress = { (leftSec.toFloat() / RestTimer.total).coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth(),
-            )
+            Row(Modifier.padding(start = 16.dp, end = 10.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        fmtClock(leftSec),
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (urgent) Color(0xFFFF9F0A) else Color.White,
+                    )
+                    Text(
+                        if (RestTimer.label.isBlank()) "Rest" else "Rest · ${RestTimer.label}",
+                        color = Palette.Grey, fontSize = 12.sp, maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    )
+                }
+                RestPill("−15", Color(0xFF2C2C2E)) { RestTimer.add(ctx, -15) }
+                Spacer(Modifier.width(8.dp))
+                RestPill("+15", Color(0xFF2C2C2E)) { RestTimer.add(ctx, 15) }
+                Spacer(Modifier.width(8.dp))
+                RestPill("Skip", Palette.Blue) { RestTimer.stop(ctx) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RestPill(text: String, color: Color, onClick: () -> Unit) {
+    Surface(onClick = onClick, color = color, shape = RoundedCornerShape(10.dp), modifier = Modifier.height(36.dp)) {
+        Box(Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
+            Text(text, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
 
 // ---------- Small building blocks ----------
 
+/** A row of small grey labels over values, e.g. Duration · Volume · Sets. */
+data class Stat(val label: String, val value: String, val highlight: Boolean = false, val onClick: (() -> Unit)? = null)
+
+@Composable
+fun StatStrip(stats: List<Stat>, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) {
+            stats.forEach { st ->
+                Column(Modifier.weight(1f).then(if (st.onClick != null) Modifier.clickable(onClick = st.onClick) else Modifier)) {
+                    Text(st.label, color = Palette.Grey, fontSize = 12.sp)
+                    Text(st.value, color = if (st.highlight) Palette.Blue else Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                }
+            }
+        }
+        HorizontalDivider(color = Palette.Raised)
+    }
+}
+
+/** Big plain text field for a name (workout / template), no box around it. */
+@Composable
+fun TitleField(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.text.BasicTextField(
+        value = value,
+        onValueChange = onChange,
+        singleLine = true,
+        textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold),
+        cursorBrush = androidx.compose.ui.graphics.SolidColor(Palette.Blue),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
+        decorationBox = { inner ->
+            Box { if (value.isEmpty()) Text(placeholder, color = Palette.Grey, fontSize = 20.sp); inner() }
+        },
+    )
+}
+
+/** Small square button with a symbol, for rows of compact actions. */
+@Composable
+fun IconBox(symbol: String, onClick: () -> Unit, color: Color = Color.White) {
+    Box(
+        Modifier.size(36.dp, 32.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Text(symbol, color = color, fontSize = 17.sp) }
+}
+
+/** Blue full-width action button in the slim style. */
+@Composable
+fun SlimButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Palette.Blue) {
+    Surface(onClick = onClick, color = color, shape = RoundedCornerShape(10.dp), modifier = modifier.fillMaxWidth().height(44.dp)) {
+        Box(contentAlignment = Alignment.Center) { Text(text, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+    }
+}
+
 @Composable
 fun ScreenScaffold(
     title: String,
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
+    onTitleClick: (() -> Unit)? = null,
     content: @Composable (PaddingValues) -> Unit,
 ) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(title, maxLines = 1) },
+                title = {
+                    if (onTitleClick == null) Text(title, maxLines = 1)
+                    else Text(
+                        title,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
+                            .clickable(onClick = onTitleClick)
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    )
+                },
                 navigationIcon = {
                     if (onBack != null) TextButton(onClick = onBack) { Text("←", fontSize = 22.sp) }
                 },
@@ -353,29 +441,31 @@ fun Dot(color: Color, size: Int = 8) {
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        Text(text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
         trailing()
     }
 }
 
 @Composable
 fun ActivityLine(title: String, subtitle: String, color: Color, onClick: (() -> Unit)? = null) {
-    Card(
+    Row(
         Modifier
             .fillMaxWidth()
-            .clip(CardDefaults.shape)
-            .clickable(enabled = onClick != null) { onClick?.invoke() },
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0xFF161618))
+            .clickable(enabled = onClick != null) { onClick?.invoke() }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(5.dp).height(40.dp).background(color, RoundedCornerShape(3.dp)))
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                if (subtitle.isNotBlank()) {
-                    Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+        Box(Modifier.width(4.dp).height(34.dp).background(color, RoundedCornerShape(2.dp)))
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+            if (subtitle.isNotBlank()) {
+                Text(subtitle, color = Palette.Grey, fontSize = 13.sp, lineHeight = 17.sp)
             }
         }
+        if (onClick != null) Text("›", color = Palette.Grey, fontSize = 20.sp)
     }
 }
 

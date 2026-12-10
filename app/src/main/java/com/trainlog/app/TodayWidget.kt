@@ -38,47 +38,23 @@ class TodayWidget : AppWidgetProvider() {
 
         private fun build(context: Context, d: AppData): RemoteViews {
             val today = LocalDate.now()
-            val day = today.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.UK).uppercase()
+            val day = today.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.UK).uppercase()
             val done = d.sessions.filter { it.date == today }
             val plan = plannedTemplate(d, today)
             val rugby = d.rugby.firstOrNull { it.date == today }
-            val rugbyText = rugby?.let { if (it.kind == RugbyKind.MATCH) "🏉 Match" + (if (it.opponent.isNotBlank()) " vs ${it.opponent}" else "") else "🏉 Rugby training" }
+            val rugbyText = rugby?.let { if (it.kind == RugbyKind.MATCH) "🏉 Match" + (if (it.opponent.isNotBlank()) " v ${it.opponent}" else "") else "🏉 Training" }
 
-            val label: String
-            val title: String
-            val sub: String
-            val button: String
-            when {
-                d.active != null -> {
-                    label = "WORKOUT IN PROGRESS"
-                    title = d.active.title
-                    sub = "Tap to resume"
-                    button = "▶"
-                }
-                done.isNotEmpty() -> {
-                    label = "TODAY · $day"
-                    title = "✓ " + done.joinToString(" + ") { it.title }
-                    sub = rugbyText ?: "Done · ${done.sumOf { it.totalSets }} sets"
-                    button = "✓"
-                }
-                plan != null -> {
-                    label = "TODAY · $day"
-                    title = plan.name
-                    sub = rugbyText?.let { "$it · tap to start" } ?: "${plan.exercises.size} exercises · tap to start"
-                    button = "▶"
-                }
-                rugbyText != null -> {
-                    label = "TODAY · $day"
-                    title = rugbyText
-                    sub = "No gym planned"
-                    button = "+"
-                }
-                else -> {
-                    label = "TODAY · $day"
-                    title = "Rest day"
-                    sub = "Nothing planned · tap to open"
-                    button = "+"
-                }
+            // Kept short: a 2x1 widget fits ~16 characters a line.
+            val (label, title, sub) = when {
+                d.active != null -> Triple("IN PROGRESS", d.active.title, "▶ Tap to resume")
+                done.isNotEmpty() -> Triple(
+                    "TODAY · $day",
+                    "✓ " + done.joinToString(" + ") { it.title },
+                    rugbyText ?: "Done · ${done.sumOf { it.totalSets }} sets",
+                )
+                plan != null -> Triple("TODAY · $day", plan.name, rugbyText?.let { "+ $it" } ?: "▶ Tap to start")
+                rugbyText != null -> Triple("TODAY · $day", rugbyText, "No gym today")
+                else -> Triple("TODAY · $day", "Rest day", "Tap to open")
             }
 
             val intent = Intent(context, MainActivity::class.java)
@@ -91,7 +67,6 @@ class TodayWidget : AppWidgetProvider() {
                 setTextViewText(R.id.widget_label, label)
                 setTextViewText(R.id.widget_title, title)
                 setTextViewText(R.id.widget_sub, sub)
-                setTextViewText(R.id.widget_action, button)
                 setOnClickPendingIntent(R.id.widget_root, pending)
             }
         }

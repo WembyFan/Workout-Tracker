@@ -1,5 +1,6 @@
 package com.trainlog.app.ui
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -73,7 +74,7 @@ fun ExerciseScreen(data: AppData, name: String, nav: Nav) {
             if (muscle != null || notes.isNotBlank()) {
                 item {
                     Column {
-                        muscle?.let { Text(it, color = Palette.Grey, fontSize = 15.sp) }
+                        muscle?.let { Text(it, color = Palette.Grey, fontSize = 14.sp) }
                         if (notes.isNotBlank()) Text("ℹ $notes", color = Palette.Grey, fontSize = 14.sp, fontStyle = FontStyle.Italic)
                     }
                 }
@@ -86,13 +87,17 @@ fun ExerciseScreen(data: AppData, name: String, nav: Nav) {
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(ExMetric.entries) { m ->
-                        FilterChip(selected = metric == m, onClick = { metric = m }, label = { Text(m.label) })
+                        Surface(
+                            onClick = { metric = m },
+                            color = if (metric == m) Palette.Blue else Palette.Raised,
+                            shape = RoundedCornerShape(9.dp),
+                        ) { Text(m.label, color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)) }
                     }
                 }
             }
             item {
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF161618))) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("${metric.label} (${metric.unit})", fontWeight = FontWeight.SemiBold)
                         val pts = history.takeLast(30).map { it.date.format(exChartDate) to metric.of(it.sets).toFloat() }
                         LineChart(pts, Palette.Blue)
@@ -134,9 +139,9 @@ private fun Records(history: List<ExDay>) {
     val mostReps = all.maxWith(compareBy<Pair<LocalDate, SetEntry>> { it.second.r }.thenBy { it.second.w })
     val weighted = heaviest.second.w > 0
 
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("🏆 Personal records", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF161618))) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Personal records", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
             if (weighted) {
                 Pr("Heaviest weight", setLine(heaviest.second), heaviest.first)
                 Pr("Best set volume", "${setLine(bestSet.second)} = ${kg((bestSet.second.w * bestSet.second.r).roundTo1())}", bestSet.first)
@@ -158,7 +163,7 @@ private fun Pr(label: String, value: String, date: LocalDate) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(label, color = Palette.Grey, fontSize = 13.sp)
-            Text(value, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text(value, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         }
         Text(date.nice(), color = Palette.Grey, fontSize = 13.sp)
     }
@@ -175,9 +180,9 @@ private fun RepRecords(history: List<ExDay>) {
         all.filter { it.second.r >= n }.maxWithOrNull(compareBy<Pair<LocalDate, SetEntry>> { it.second.w }.thenBy { it.second.r })
             ?.takeIf { it.second.r == n }?.let { n to it }
     }
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Best weight for reps", fontWeight = FontWeight.SemiBold, fontSize = 17.sp)
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF161618))) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Best weight for reps", fontWeight = FontWeight.SemiBold, fontSize = 16.sp)
             Row {
                 Text("REPS", Modifier.width(64.dp), color = Palette.Grey, fontSize = 12.sp)
                 Text("BEST", Modifier.weight(1f), color = Palette.Grey, fontSize = 12.sp)

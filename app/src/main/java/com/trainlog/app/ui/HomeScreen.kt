@@ -65,14 +65,14 @@ fun HomeScreen(data: AppData, nav: Nav) {
         TextButton(onClick = { showSettings = true }) { Text("⚙", fontSize = 22.sp) }
     }) { pad ->
         Column(
-            Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             data.active?.let { a -> ActiveBanner(a) { nav.push(Route.Workout) } }
             WeekSummary(data, today)
             MonthCalendar(month, { month = it }, selected, { selected = it }, dots, plannedDays, today)
             Legend()
-            HorizontalDivider()
+            HorizontalDivider(color = Palette.Raised)
             DayDetail(selected, data, today, nav, onCardio = { editCardio = it }, onRugby = { editRugby = it })
         }
     }
@@ -92,25 +92,34 @@ private fun WeekSummary(data: AppData, today: LocalDate) {
     val activeDays = (gym.map { it.date } + cardio.map { it.date } + rugby.map { it.date }).toSet().size
     val nextMatch = data.rugby.filter { it.kind == RugbyKind.MATCH && it.date.isAfter(today) }.minByOrNull { it.date }
 
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("This week", style = MaterialTheme.typography.labelLarge)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround) {
-                StatBox("${gym.size}", "gym")
-                StatBox(fmtKm(cardio.sumOf { it.distanceKm }), "km")
-                StatBox("${rugby.count { it.kind == RugbyKind.TRAINING }}", "rugby\ntraining")
-                StatBox("${rugby.count { it.kind == RugbyKind.MATCH }}", "matches")
-                StatBox("$activeDays/7", "active\ndays")
+    Surface(color = Color(0xFF161618), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("This week", color = Palette.Grey, fontSize = 12.sp)
+            Row(Modifier.fillMaxWidth()) {
+                WeekStat("${gym.size}", "Gym", Modifier.weight(1f))
+                WeekStat(fmtKm(cardio.sumOf { it.distanceKm }), "km", Modifier.weight(1f))
+                WeekStat("${rugby.count { it.kind == RugbyKind.TRAINING }}", "Training", Modifier.weight(1f))
+                WeekStat("${rugby.count { it.kind == RugbyKind.MATCH }}", "Matches", Modifier.weight(1f))
+                WeekStat("$activeDays/7", "Active", Modifier.weight(1f))
             }
-            StreakLine(data)
+            StreakLine(data, small = true)
             if (nextMatch != null) {
                 Text(
                     "Next match: ${nextMatch.date.nice()}" + if (nextMatch.opponent.isNotBlank()) " vs ${nextMatch.opponent}" else "",
                     color = ActivityColors.Match,
                     fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp,
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun WeekStat(value: String, label: String, modifier: Modifier) {
+    Column(modifier) {
+        Text(value, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(label, color = Palette.Grey, fontSize = 12.sp, maxLines = 1)
     }
 }
 
@@ -126,14 +135,14 @@ private fun MonthCalendar(
 ) {
     Column {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { onMonth(month.minusMonths(1)) }) { Text("◀") }
             Text(
                 month.format(DateTimeFormatter.ofPattern("MMMM yyyy", Locale.UK)),
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f).clickable { onMonth(YearMonth.now()); onSelect(today) },
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f).padding(start = 4.dp).clickable { onMonth(YearMonth.now()); onSelect(today) },
             )
-            TextButton(onClick = { onMonth(month.plusMonths(1)) }) { Text("▶") }
+            IconBox("‹", { onMonth(month.minusMonths(1)) }, Palette.Blue)
+            IconBox("›", { onMonth(month.plusMonths(1)) }, Palette.Blue)
         }
         Row {
             listOf("M", "T", "W", "T", "F", "S", "S").forEach {
@@ -151,7 +160,7 @@ private fun MonthCalendar(
                         val d = month.atDay(dayNum)
                         DayCell(d, d == selected, d == today, dots[d].orEmpty(), d in plannedDays, Modifier.weight(1f)) { onSelect(d) }
                     } else {
-                        Spacer(Modifier.weight(1f).aspectRatio(1f))
+                        Spacer(Modifier.weight(1f).aspectRatio(1.15f))
                     }
                 }
             }
@@ -165,7 +174,7 @@ private fun DayCell(date: LocalDate, isSelected: Boolean, isToday: Boolean, colo
     val shape = RoundedCornerShape(10.dp)
     Box(
         modifier
-            .aspectRatio(1f)
+            .aspectRatio(1.15f)
             .padding(2.dp)
             .clip(shape)
             .background(if (isSelected) cs.primaryContainer else Color.Transparent)
@@ -191,7 +200,7 @@ private fun PlannedRing(size: Int = 8) {
 
 @Composable
 private fun Legend() {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         listOf(
             ActivityColors.Gym to "Gym",
             ActivityColors.Cardio to "Cardio",
@@ -202,13 +211,13 @@ private fun Legend() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Dot(c)
                 Spacer(Modifier.width(4.dp))
-                Text(label, style = MaterialTheme.typography.labelSmall)
+                Text(label, fontSize = 11.sp, color = Palette.Grey)
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             PlannedRing()
             Spacer(Modifier.width(4.dp))
-            Text("Planned gym", style = MaterialTheme.typography.labelSmall)
+            Text("Planned gym", fontSize = 11.sp, color = Palette.Grey)
         }
     }
 }

@@ -1,5 +1,10 @@
 package com.trainlog.app.ui
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -75,51 +80,52 @@ fun TemplateEditor(data: AppData, id: Long?, nav: Nav) {
     ) { pad ->
         LazyColumn(
             Modifier.padding(pad).fillMaxSize().imePadding(),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Template name (e.g. Upper A)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                Column {
+                    TitleField(name, { name = it }, "Template name (e.g. Upper A)")
+                    StatStrip(listOf(
+                        Stat("Exercises", "${rows.size}"),
+                        Stat("Sets", "${rows.sumOf { it.sets.toIntOrNull() ?: 0 }}"),
+                    ))
+                }
             }
             itemsIndexed(rows, key = { _, r -> r.id }) { i, r ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp)) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 r.name,
-                                style = MaterialTheme.typography.titleMedium,
+                                fontSize = 17.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = Palette.Blue,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f).clickable { viewing = r.name },
                             )
-                            TextButton(onClick = { swapIndex = i }) { Text("⇄") }
-                            if (i > 0) TextButton(onClick = { rows.add(i - 1, rows.removeAt(i)) }) { Text("↑") }
-                            TextButton(onClick = { rows.removeAt(i) }) { Text("✕") }
+                            IconBox("⇄", { swapIndex = i })
+                            if (i > 0) IconBox("↑", { rows.add(i - 1, rows.removeAt(i)) })
+                            if (i < rows.lastIndex) IconBox("↓", { rows.add(i + 1, rows.removeAt(i)) })
+                            IconBox("✕", { rows.removeAt(i) }, Palette.Grey)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             NumberField(r.sets, { r.sets = it }, Modifier.weight(1f), label = "Sets", decimal = false)
                             NumberField(r.reps, { r.reps = it }, Modifier.weight(1f), label = "Reps", decimal = false)
                             NumberField(r.weight, { r.weight = it }, Modifier.weight(1f), label = "kg")
                         }
-                    }
                 }
             }
             item {
-                OutlinedButton(onClick = { picker = true }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                    Text("+ Add exercise")
+                Column(Modifier.padding(horizontal = 12.dp)) {
+                    SlimButton("+  Add Exercise", { picker = true })
+                    Text(
+                        "Leave kg blank for bodyweight. When you start the workout, each exercise is pre-filled with what you lifted last time.",
+                        fontSize = 12.sp,
+                        color = Palette.Grey,
+                        modifier = Modifier.padding(top = 8.dp, start = 2.dp),
+                    )
                 }
-                Text(
-                    "Leave kg blank for bodyweight. When you start the workout, each exercise is pre-filled with what you lifted last time.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp),
-                )
             }
             if (existing != null) {
                 item {

@@ -9,6 +9,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -87,28 +91,36 @@ fun ScheduleDialog(data: AppData, date: LocalDate, onDismiss: () -> Unit) {
 fun WeeklyPlanCard(data: AppData) {
     var editing by remember { mutableStateOf<Int?>(null) }
     val today = LocalDate.now().dayOfWeek.value
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(vertical = 6.dp)) {
-            for (dow in 1..7) {
-                val t = data.weeklyPlan[dow]?.let { id -> data.templates.find { it.id == id } }
-                Row(
-                    Modifier.fillMaxWidth().clickable { editing = dow }.padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        dayName(dow, short = true),
-                        Modifier.width(56.dp),
-                        color = if (dow == today) Palette.Blue else Palette.Grey,
-                        fontWeight = if (dow == today) FontWeight.Bold else null,
-                    )
-                    Text(
-                        t?.name ?: "—",
-                        Modifier.weight(1f),
-                        color = if (t != null) Color.White else Palette.Grey,
-                        fontWeight = if (t != null) FontWeight.Medium else null,
-                    )
-                    Text("›", color = Palette.Grey, fontSize = 20.sp)
-                }
+    // One row of seven day tiles; tap a day to pick its template.
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        for (dow in 1..7) {
+            val t = data.weeklyPlan[dow]?.let { id -> data.templates.find { it.id == id } }
+            val isToday = dow == today
+            Column(
+                Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (t != null) Palette.Blue.copy(alpha = 0.18f) else Color(0xFF161618))
+                    .then(if (isToday) Modifier.border(1.5.dp, Palette.Blue, RoundedCornerShape(10.dp)) else Modifier)
+                    .clickable { editing = dow }
+                    .padding(vertical = 9.dp, horizontal = 2.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    dayName(dow, short = true),
+                    color = if (isToday) Palette.Blue else Palette.Grey,
+                    fontSize = 12.sp,
+                    fontWeight = if (isToday) FontWeight.Bold else null,
+                )
+                Text(
+                    t?.name ?: "–",
+                    color = if (t != null) Color.White else Palette.Grey,
+                    fontSize = 12.sp,
+                    fontWeight = if (t != null) FontWeight.SemiBold else null,
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
             }
         }
     }
@@ -130,17 +142,17 @@ fun WeeklyPlanCard(data: AppData) {
 /** "Today: Push" card with a Start button. */
 @Composable
 fun TodayPlanCard(t: WorkoutTemplate, canStart: Boolean, onStart: () -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF0B2A4A)),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Surface(color = Palette.Blue.copy(alpha = 0.16f), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Planned for today", color = Palette.Grey, fontSize = 13.sp)
-                Text(t.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text("${t.exercises.size} exercises", color = Palette.Grey, fontSize = 13.sp)
+                Text("Planned for today", color = Palette.Blue, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(t.name + "  ·  ${t.exercises.size} exercises", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
-            Button(onClick = onStart, enabled = canStart, colors = ButtonDefaults.buttonColors(containerColor = Palette.Blue)) { Text("Start") }
+            Surface(onClick = onStart, enabled = canStart, color = Palette.Blue, shape = RoundedCornerShape(10.dp), modifier = Modifier.height(38.dp)) {
+                Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+                    Text("Start", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
         }
     }
 }
