@@ -79,6 +79,10 @@ enum class Tab(val label: String, val emoji: String) {
 fun App() {
     val data by Store.data.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
+    // Swipe left/right between the bottom tabs.
+    val pager = androidx.compose.foundation.pager.rememberPagerState(initialPage = tab.ordinal) { Tab.entries.size }
+    LaunchedEffect(tab) { if (pager.currentPage != tab.ordinal) pager.animateScrollToPage(tab.ordinal) }
+    LaunchedEffect(pager.settledPage) { tab = Tab.entries[pager.settledPage] }
     val stack = remember { mutableStateListOf<Route>() }
     val nav = remember {
         Nav(
@@ -110,7 +114,7 @@ fun App() {
                     NavigationBar {
                         Tab.entries.forEach { t ->
                             NavigationBarItem(
-                                selected = tab == t,
+                                selected = pager.currentPage == t.ordinal,
                                 onClick = { tab = t },
                                 icon = { Text(t.emoji, fontSize = 20.sp) },
                                 label = { Text(t.label, maxLines = 1, softWrap = false, fontSize = 11.sp) },
@@ -123,12 +127,14 @@ fun App() {
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(bottom = pad.calculateBottomPadding())) {
             when (route) {
-                null -> when (tab) {
-                    Tab.HOME -> HomeScreen(data, nav)
-                    Tab.GYM -> GymScreen(data, nav)
-                    Tab.FIELD -> FieldScreen(data)
-                    Tab.PROGRESS -> ProgressScreen(data)
-                    Tab.BODY -> BodyScreen(data)
+                null -> androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
+                    when (Tab.entries[page]) {
+                        Tab.HOME -> HomeScreen(data, nav)
+                        Tab.GYM -> GymScreen(data, nav)
+                        Tab.FIELD -> FieldScreen(data)
+                        Tab.PROGRESS -> ProgressScreen(data)
+                        Tab.BODY -> BodyScreen(data)
+                    }
                 }
                 Route.Workout -> WorkoutScreen(data, nav)
                 is Route.Template -> TemplateEditor(data, route.id, nav)
